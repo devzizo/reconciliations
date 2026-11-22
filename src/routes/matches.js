@@ -112,7 +112,7 @@ export function createMatches({ db, audit, files }) {
   // ---------------------------------------------------------------- reading → reconciliation
 
   const reject = async (readingId, status, code, message, details) => {
-    await db.run("UPDATE readings SET state = 'rejected' WHERE id = ?", readingId);
+    await db.run("UPDATE readings SET state = 'rejected', rejected_code = ?, rejected_message = ? WHERE id = ?", code, message, readingId);
     return { status, body: { error: { code, message, details } } };
   };
 

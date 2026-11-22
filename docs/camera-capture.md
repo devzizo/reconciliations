@@ -79,7 +79,12 @@ inconsistencies are yellow alerts.
 
 Not linked anywhere; opened with the `ADMIN_KEY` Worker secret (set or change it in the Cloudflare dashboard
 or with `npx wrangler secret put ADMIN_KEY`; unset = admin switched off; 10 wrong keys from one address
-block it for 15 minutes). From there the owner can, without any redeploy:
+block it for 15 minutes). Tab **المطابقات والمحاولات** lists every reconciliation — complete (approved) and incomplete — with
+the documents photographed / missing and a button to open it, plus counts and a search by number. The
+**محاولات فاشلة** filter lists photographs that did not become part of a reconciliation (rejected
+readings with the reason, or photos never sent for reading) with the photo itself.
+
+Tab **تعليمات الذكاء الاصطناعي** — the owner can, without any redeploy:
 
 - choose the model (`claude-opus-5-5`, `claude-sonnet-5-5`, `claude-fable-5-2`) and the effort level;
 - edit the general document-reading instructions, the instructions for each document, and the cash-counting

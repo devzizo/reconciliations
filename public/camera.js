@@ -53,10 +53,10 @@ export function openCamera(o) {
 
   function showBlocked(title, body, { retry = true } = {}) {
     state.cameraLive = false;
-    blocked.replaceChildren(
+    blocked.replaceChildren(...[
       h('strong', {}, title), h('p', {}, body),
       h('p', { class: 'small' }, 'لا يمكن المتابعة بدون الكاميرا المباشرة. لا يوجد بديل لرفع الصور أو الملفات.'),
-      retry ? h('button', { class: 'btn primary', type: 'button', onclick: () => startCamera() }, 'إعادة محاولة فتح الكاميرا') : null);
+      retry ? h('button', { class: 'btn primary', type: 'button', onclick: () => startCamera() }, 'إعادة محاولة فتح الكاميرا') : null].filter(Boolean));
     blocked.hidden = false;
     refresh();
   }

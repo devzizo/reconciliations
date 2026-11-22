@@ -245,7 +245,7 @@ async function renderMatch(pid) {
     } }, 'اعتماد المطابقة'),
     d.complete ? null : h('p', { class: 'muted small center' }, 'يُفعّل بعد تصوير كل المستندات المطلوبة.')) : null;
 
-  root.replaceChildren(backLink(), header, results, rule, formCard, ...DOCS.map(docCard), expensesCard, cashCard, submit);
+  root.replaceChildren(...[backLink(), header, results, rule, formCard, ...DOCS.map(docCard), expensesCard, cashCard, submit].filter(Boolean));
 }
 
 function cashReview(d, pid, editToken, reload) {

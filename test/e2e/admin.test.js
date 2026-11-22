@@ -32,6 +32,15 @@ test('owner edits, tests and saves a prompt from /admin', { skip }, async () => 
   await page.waitForSelector('text=مفتاح الإدارة غير صحيح.');
   await page.fill('input[type=password]', KEY);
   await page.click('button[type=submit]');
+  // Opens on the reconciliations tab: the one just made is listed with a "view" button.
+  await page.waitForSelector('[data-testid=admin-match]');
+  assert.match(await page.textContent('[data-testid=admin-match]'), new RegExp(`#${m.number}.*غير مكتملة`, 's'));
+  assert.equal(await page.getAttribute('[data-testid=view-match]', 'href'), `/m/${m.publicId}`);
+  // Failed attempts filter.
+  await page.click('[data-filter=attempts]');
+  await page.waitForSelector('text=لا توجد محاولات فاشلة.');
+
+  await page.click('[data-testid=tab-prompts]');
   await page.waitForSelector('[data-setting="prompt.daily_closing_form"]');
 
   const card = page.locator('[data-setting="prompt.daily_closing_form"]');

@@ -99,6 +99,7 @@ test('full flow from the home page; figures are read-only; viewers get QR and li
   await viewer.waitForSelector('.big-number');
   assert.equal(await viewer.locator('[data-testid^=photo-]').count(), 0);
   assert.equal(await viewer.locator('.share img.qr').count(), 1);
+  assert.doesNotMatch(await viewer.textContent('main'), /\bnull\b|undefined/, 'no stray null text');
   assert.match(await viewer.textContent('[data-testid=report]'), /محفوظ عند الاعتماد.*غير مطابق.*الفرق: -5\.00.*ملاحظات مكتوبة في اليومية.*إيداع كاش الصندوق 4750 ريال/s);
 
   // Another phone's home page shows no reconciliations at all.
@@ -131,6 +132,7 @@ for (const [name, init, text] of [
     assert.equal(await page.isDisabled('[data-testid=shutter]'), true);
     assert.equal(await page.isDisabled('[data-testid=camera-done]'), true);
     assert.equal(await page.locator('input[type=file]').count(), 0);
+    assert.doesNotMatch(await page.textContent('.blocked'), /\bnull\b/);
   });
 }
 

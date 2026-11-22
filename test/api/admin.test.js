@@ -82,6 +82,49 @@ test('test a draft on an existing photo without saving it', async () => {
   assert.deepEqual(counter.calls.at(-1), { images: 2, prompts: { model: 'claude-sonnet-5-5', effort: 'max', system: 'عدّ بعناية' } });
 });
 
+test('lists complete and incomplete reconciliations with what is missing, and failed attempts with the reason', async () => {
+  // An incomplete one…
+  reader.next('daily_closing_form', { ...TABUK_FORM, extras: { ...TABUK_FORM.extras, date: '2026-11-03' } });
+  const open = (await photograph(srv, 'daily_closing_form')).data;
+  // …a failed attempt (header unreadable)…
+  reader.next('daily_closing_form', { fields: TABUK_FORM.fields, extras: { branch: 'تبوك', date: null } });
+  await photograph(srv, 'daily_closing_form');
+  // …a duplicate day from another phone…
+  reader.next('daily_closing_form', { ...TABUK_FORM, extras: { ...TABUK_FORM.extras, date: '2026-11-03' } });
+  await photograph(srv, 'daily_closing_form');
+  // …and a Z report that could not be read, inside the open reconciliation.
+  reader.next('z_report', { status: 'failed', fields: {}, issues: ['الصورة مقصوصة.'] });
+  await photograph(srv, 'z_report', { publicId: open.publicId, editToken: open.editToken });
+
+  const all = (await srv.call('GET', '/api/admin/matches', as())).data;
+  assert.ok(all.counts.total >= 1);
+  const row = all.matches.find((m) => m.number === open.number);
+  assert.equal(row.status, 'open');
+  assert.equal(row.publicId, open.publicId, 'link for the "view" button');
+  assert.deepEqual(row.documents.map((d) => [d.kind, d.done]), [['daily_closing_form', true], ['z_report', false], ['bank_settlement', false], ['expense_invoice', false], ['cash', false]]);
+  assert.equal(row.rejectedPhotos, 1);
+  assert.ok((await srv.call('GET', '/api/admin/matches?filter=submitted', as())).data.matches.every((m) => m.status === 'submitted'));
+  assert.deepEqual((await srv.call('GET', `/api/admin/matches?number=${open.number}`, as())).data.matches.map((m) => m.number), [open.number]);
+
+  const { attempts } = (await srv.call('GET', '/api/admin/attempts', as())).data;
+  const reasons = attempts.map((a) => a.reason);
+  assert.ok(reasons.some((r) => /تعذّر قراءة التاريخ/.test(r)));
+  assert.ok(reasons.some((r) => new RegExp(`توجد مطابقة رقم ${open.number}`).test(r)));
+  const z = attempts.find((a) => a.kind === 'z_report');
+  assert.equal(z.match.number, open.number);
+  assert.equal(z.reason, 'الصورة مقصوصة.');
+  assert.ok(z.captureId, 'the photo can be viewed');
+  assert.equal((await fetch(`${srv.base}/api/admin/captures/${z.captureId}`, as())).status, 200);
+  // Photos taken but never sent for reading are attempts too.
+  const s2 = (await srv.call('POST', '/api/camera/sessions', { json: { kind: 'daily_closing_form' } })).data;
+  const { liveFrameJpeg } = await import('../helpers/jpeg.js');
+  await srv.call('POST', `/api/camera/sessions/${s2.sessionId}/captures`, { body: liveFrameJpeg(), headers: { 'Content-Type': 'image/jpeg', 'X-Capture-Token': s2.captureToken } });
+  const notSent = (await srv.call('GET', '/api/admin/attempts', as())).data.attempts.find((a) => a.sessionId === s2.sessionId);
+  assert.equal(notSent.outcome, 'not_sent');
+  // Not visible without the admin key.
+  assert.equal((await srv.call('GET', '/api/admin/attempts')).status, 401);
+});
+
 test('repeated wrong keys are blocked for 15 minutes', async () => {
   for (let i = 0; i < 10; i++) await srv.call('GET', '/api/admin/settings', as(`bad-${i}`));
   const r = await srv.call('GET', '/api/admin/settings', as());
