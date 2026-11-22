@@ -18,6 +18,7 @@ document.addEventListener('click', (e) => {
 });
 
 function route() {
+  if (location.pathname === '/admin') return import('./admin.js').then((mod) => mod.renderAdmin(root));
   const m = /^\/m\/([\w-]+)$/.exec(location.pathname);
   if (m) return renderMatch(m[1]);
   return renderHome();
@@ -117,7 +118,6 @@ const DOCS = [
     rows: [['gross_sales', 'إجمالي المبيعات'], ['discount', 'الخصم'], ['net_sales', 'صافي المبيعات'], ['cash', 'نقدي'], ['mada', 'مدى'], ['visa', 'فيزا']] },
   { kind: 'bank_settlement', title: 'إيصال تسوية البنك', hint: 'صوّر إيصال الموازنة من جهاز الشبكة بحيث تظهر الإجماليات.',
     rows: [['mada_total', 'إجمالي مدى'], ['visa_total', 'إجمالي فيزا'], ['mastercard_total', 'إجمالي ماستر كارد']] },
-  { kind: 'deposit_receipt', title: 'إيصال إيداع الكاش (يومية أمس)', hint: 'صوّر إيصال إيداع نقدية يوم أمس في البنك.', rows: [['amount', 'المبلغ المودع']] },
 ];
 
 async function renderMatch(pid) {
@@ -212,7 +212,6 @@ async function renderMatch(pid) {
       h('div', { class: 'doc-head' }, h('h2', {}, doc.title), photoBtn(doc.kind, `تصوير ${doc.title}`, doc.hint, Boolean(r))),
       r ? h('table', { class: 'paper plain' }, h('tbody', {}, ...doc.rows.map(([f, ar]) => h('tr', {}, h('th', { scope: 'row' }, ar), valueCell(r, f, doc.kind)))))
         : h('p', { class: 'muted' }, 'لم يتم التصوير بعد.'),
-      doc.kind === 'deposit_receipt' && d.yesterday ? h('p', { class: 'muted small' }, `تُقارن مع رصيد الصندوق في مطابقة أمس رقم ${d.yesterday.number}.`) : null,
       photoLinks(r));
   };
 

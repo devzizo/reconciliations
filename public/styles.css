@@ -173,3 +173,27 @@ td.warn-cell { background: var(--warn-bg); color: var(--warn); }
   .card { box-shadow: none; break-inside: avoid; }
   .report .good-list:not([open]) > *:not(summary) { display: block; }
 }
+
+/* Admin */
+.admin-head { display: flex; justify-content: space-between; align-items: center; padding-top: 16px; }
+.admin-head h1 { margin: 0; font-size: 1.4rem; }
+.card.narrow { max-width: 380px; margin: 12vh auto; display: grid; gap: 12px; }
+label { display: grid; gap: 4px; font-size: .9rem; color: var(--muted); }
+input, select, textarea { font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--text); width: 100%; }
+.prompt-text { font-size: 14px; line-height: 1.7; min-height: 220px; resize: vertical; }
+.setting-row { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; margin-top: 10px; }
+.setting-row label { flex: 1 1 220px; }
+.actions.start { justify-content: flex-start; }
+.history, .test-panel { margin-top: 12px; border-top: 1px dashed var(--line); padding-top: 10px; }
+.history[hidden], .test-panel[hidden], .test-out[hidden] { display: none; }
+.history ul { margin: 0; padding-inline-start: 18px; display: grid; gap: 6px; }
+.history .snippet { font-size: .85rem; color: var(--muted); }
+.history h3, .test-panel h3 { margin: 0 0 8px; font-size: 1rem; }
+.photo-grid { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.photo-pick { margin: 0; display: grid; gap: 4px; justify-items: center; width: 110px; }
+.photo-pick img { width: 110px; height: 110px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); background: var(--soft); }
+.photo-pick figcaption { font-size: .8rem; color: var(--muted); }
+.test-out { background: #0f172a; color: #e2e8f0; border-radius: 12px; padding: 12px; font-size: 12px; overflow: auto; max-height: 420px; white-space: pre-wrap; margin-top: 10px; }
+.fields-ref { margin-top: 10px; font-size: .85rem; }
+.fields-ref summary { cursor: pointer; color: var(--muted); }
+.fields-ref ul { margin: 6px 0 0; padding-inline-start: 18px; }

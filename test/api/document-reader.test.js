@@ -31,9 +31,9 @@ test('empty branch / bad date become null', () => {
 });
 
 test('unreadable values are reported in Arabic', () => {
-  const r = toResult('deposit_receipt', { values: [{ field: 'amount', amount: 'غير واضح', confidence: 'low' }], issues: [], date: '' }, 'm');
+  const r = toResult('expense_invoice', { values: [{ field: 'amount', amount: 'غير واضح', confidence: 'low' }], issues: [], vendor: '', date: '' }, 'm');
   assert.equal(r.fields.amount, null);
-  assert.match(r.issues[0], /تعذّر فهم القيمة المقروءة لخانة المبلغ المودع/);
+  assert.match(r.issues[0], /تعذّر فهم القيمة المقروءة لخانة الإجمالي/);
 });
 
 test('refusal and API errors → failed with an Arabic message', async () => {

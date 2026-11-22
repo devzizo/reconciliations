@@ -37,6 +37,8 @@ export function loadConfig(overrides = {}) {
     aiProvider: process.env.CASH_AI_PROVIDER ?? (process.env.ANTHROPIC_API_KEY ? 'anthropic' : 'none'),
     aiModel: process.env.CASH_AI_MODEL ?? 'claude-opus-5-5',
     seedDemoData: (process.env.SEED_DEMO_DATA ?? 'true') === 'true',
+    // Owner's key for the admin page (/admin). Unset = admin page switched off.
+    adminKey: process.env.ADMIN_KEY || null,
     serveStatic: true,
     ...overrides,
   };

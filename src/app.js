@@ -4,6 +4,8 @@ import { createAudit } from './audit.js';
 import { HttpError } from './errors.js';
 import { createMatches } from './routes/matches.js';
 import { cameraRoutes } from './routes/camera.js';
+import { adminRoutes } from './routes/admin.js';
+import { createPromptStore } from './services/prompts.js';
 import { createCashCounter } from './services/cashCounter.js';
 import { createDocumentReader } from './services/documentReader.js';
 import { createAttestationVerifier } from './services/attestation.js';
@@ -16,6 +18,7 @@ export function createApp({ db, config }) {
   const documentReader = createDocumentReader(config);
   const attestationVerifier = createAttestationVerifier(config);
   const files = createFileStore(db);
+  const promptStore = createPromptStore(db, config);
   app.disable('x-powered-by');
   if (config.trustProxy) app.set('trust proxy', config.trustProxy);
 
@@ -48,7 +51,8 @@ export function createApp({ db, config }) {
   const api = express.Router();
   api.get('/features', (_req, res) => res.json({ aiReading: documentReader.provider !== 'none', aiCounting: cashCounter.provider !== 'none', attestedCapture: Boolean(attestationVerifier) }));
   api.use('/', matches.router);
-  api.use('/', cameraRoutes({ db, audit, config, cashCounter, documentReader, attestationVerifier, files, matches }));
+  api.use('/', cameraRoutes({ db, audit, config, cashCounter, documentReader, attestationVerifier, files, matches, promptStore }));
+  api.use('/', adminRoutes({ db, audit, config, promptStore, documentReader, cashCounter, files }));
   app.use('/api', api);
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'NOT_FOUND', 'غير موجود.')));
 
@@ -56,7 +60,7 @@ export function createApp({ db, config }) {
   if (config.serveStatic) {
     const pub = path.join(config.root, 'public');
     app.use(express.static(pub, { index: 'index.html', maxAge: 0, dotfiles: 'ignore' }));
-    app.get(/^\/m\/[\w-]+$/, (_req, res) => res.sendFile(path.join(pub, 'index.html'))); // share links
+    app.get(/^\/(m\/[\w-]+|admin)$/, (_req, res) => res.sendFile(path.join(pub, 'index.html'))); // share links, admin page
   }
 
   // eslint-disable-next-line no-unused-vars

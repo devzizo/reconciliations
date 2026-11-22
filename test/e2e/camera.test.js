@@ -73,7 +73,7 @@ test('full flow from the home page; figures are read-only; viewers get QR and li
   };
   await doc('z_report', TABUK_Z, 'td.num');
   await doc('bank_settlement', TABUK_BANK, 'td.num');
-  await doc('deposit_receipt', { fields: { amount: 475000 }, extras: { date: '2026-11-19' } }, 'td.num');
+  assert.equal(await page.locator('[data-doc=deposit_receipt]').count(), 0, 'no deposit receipt');
   await doc('expense_invoice', { fields: { amount: 1500 }, extras: { vendor: 'بقالة' } }, '.expense-list');
   // Expense total 15.00 vs 20.00 written → red with the difference.
   assert.match(await page.textContent('[data-testid=checks] li.bad'), /الفرق: -5\.00 ريال/);

@@ -88,14 +88,12 @@ test('only the device that started a reconciliation can add photographs', async 
 });
 
 test('full day: every document photographed → matched → submitted; QR and link work', async () => {
-  // Yesterday (for the deposit check): closing cash 4750.
-  await newMatch('2026-11-12', 'تبوك', { ...TABUK_FORM.fields, closing_cash_balance: 475000 });
   const m = await newMatch('2026-11-13');
   const auth = { publicId: m.publicId, editToken: m.editToken };
 
   let d = (await srv.call('GET', `/api/matches/${m.publicId}`, { editToken: m.editToken })).data;
   assert.equal(d.result, 'unmatched');
-  assert.deepEqual(d.missing.map((x) => x.kind), ['z_report', 'bank_settlement', 'deposit_receipt', 'expense_invoice', 'cash']);
+  assert.deepEqual(d.missing.map((x) => x.kind), ['z_report', 'bank_settlement', 'expense_invoice', 'cash']);
   assert.equal(d.expensesRequired, true);
   assert.equal((await srv.call('POST', `/api/matches/${m.publicId}/submit`, { editToken: m.editToken })).data.error.code, 'MATCH_INCOMPLETE');
 
@@ -103,8 +101,8 @@ test('full day: every document photographed → matched → submitted; QR and li
   assert.equal((await photograph(srv, 'z_report', auth)).status, 200);
   reader.next('bank_settlement', TABUK_BANK);
   await photograph(srv, 'bank_settlement', auth);
-  reader.next('deposit_receipt', { fields: { amount: 475000 }, extras: { date: '2026-11-13' } });
-  await photograph(srv, 'deposit_receipt', auth);
+  // The deposit receipt is no longer part of the reconciliation.
+  assert.equal((await srv.call('POST', '/api/camera/sessions', { editToken: m.editToken, json: { kind: 'deposit_receipt', publicId: m.publicId } })).data.error.code, 'INVALID_KIND');
   // A wrong invoice, then removed and replaced.
   reader.next('expense_invoice', { fields: { amount: 1500 }, extras: { vendor: 'بقالة', date: '2026-11-13' } });
   d = (await photograph(srv, 'expense_invoice', auth)).data.detail;
@@ -200,7 +198,6 @@ test('the notes report is stored when approved and shown as approved through the
   const a = { publicId: m.publicId, editToken: m.editToken };
   reader.next('z_report', TABUK_Z); await photograph(srv, 'z_report', a);
   reader.next('bank_settlement', TABUK_BANK); await photograph(srv, 'bank_settlement', a);
-  reader.next('deposit_receipt', { fields: { amount: 475000 }, extras: {} }); await photograph(srv, 'deposit_receipt', a);
   reader.next('expense_invoice', { fields: { amount: 2000 }, extras: {} }); await photograph(srv, 'expense_invoice', a);
   const c = (await photograph(srv, 'cash', a)).data.detail;
   await srv.call('POST', `/api/matches/${m.publicId}/cash/confirm`, { editToken: m.editToken, json: { readingId: c.cash.pending.readingId, confirmed: true } });
@@ -213,7 +210,6 @@ test('the notes report is stored when approved and shown as approved through the
   assert.ok(viewer.report.generatedAt);
   assert.equal(viewer.report.formNotes, 'إيداع كاش الصندوق 4750 ريال');
   assert.deepEqual(viewer.checks, before.checks);
-  // Later changes elsewhere (e.g. yesterday's reconciliation appearing) do not change the approved report.
-  await newMatch('2026-10-31', 'تبوك', { ...TABUK_FORM.fields, closing_cash_balance: 100000 });
-  assert.deepEqual((await srv.call('GET', `/api/matches/${m.publicId}`)).data.warnings, viewer.warnings);
+  // Later changes elsewhere (e.g. the same notes counted in another branch) do not change the approved report.
+  assert.deepEqual((await srv.call('GET', `/api/matches/${m.publicId}`)).data.checks, viewer.checks);
 });

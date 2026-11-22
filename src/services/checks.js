@@ -17,13 +17,12 @@ export const FIELD_LABELS = {
   },
   z_report: { gross_sales: 'إجمالي المبيعات', discount: 'الخصم', net_sales: 'صافي المبيعات', cash: 'نقدي', mada: 'مدى', visa: 'فيزا' },
   bank_settlement: { mada_total: 'إجمالي مدى', visa_total: 'إجمالي فيزا', mastercard_total: 'إجمالي ماستر كارد' },
-  deposit_receipt: { amount: 'المبلغ المودع' },
   expense_invoice: { amount: 'إجمالي الفاتورة' },
 };
 
 export const DOC_NAMES = {
   daily_closing_form: 'اليومية', z_report: 'تقرير Z', bank_settlement: 'إيصال تسوية البنك',
-  deposit_receipt: 'إيصال إيداع الكاش (يومية أمس)', expense_invoice: 'فواتير المصروفات', cash: 'عدّ النقد',
+  expense_invoice: 'فواتير المصروفات', cash: 'عدّ النقد',
 };
 
 const PAYMENT_FIELDS = ['mada', 'mastercard', 'visa', 'tamara', 'tabby', 'cash_sales'];
@@ -36,14 +35,13 @@ const normaliseDay = (s) => String(s ?? '').replace(/[ًٌٍَُِّْـ\s]/g, '
 
 /**
  * @param {object} input
- *   docs: { daily_closing_form, z_report, bank_settlement, deposit_receipt } → reading | null
+ *   docs: { daily_closing_form, z_report, bank_settlement } → reading | null
  *         reading = { fields, extras, lowConfidence, issues, status }
  *   expenses: reading[]
  *   cash: { totalHalalas } | null      (confirmed cash count)
- *   yesterday: { number, closingCashHalalas } | null
  *   businessDate: 'YYYY-MM-DD'
  */
-export function evaluate({ docs, expenses = [], cash = null, cashClashes = [], yesterday = null, businessDate }) {
+export function evaluate({ docs, expenses = [], cash = null, cashClashes = [], businessDate }) {
   const checks = [];
   const warnings = [];
   const missing = [];
@@ -59,7 +57,7 @@ export function evaluate({ docs, expenses = [], cash = null, cashClashes = [], y
   };
 
   // ---- required photographs
-  for (const kind of ['daily_closing_form', 'z_report', 'bank_settlement', 'deposit_receipt']) {
+  for (const kind of ['daily_closing_form', 'z_report', 'bank_settlement']) {
     if (!docs[kind]) missing.push({ kind, text: `لم يتم تصوير ${DOC_NAMES[kind]}.` });
   }
   const outflow = f('cash_outflow');
@@ -90,10 +88,7 @@ export function evaluate({ docs, expenses = [], cash = null, cashClashes = [], y
     const d = docs[kind]?.extras?.date;
     if (d && businessDate && Math.abs(dayDiff(d, businessDate)) > 1) warnings.push({ kind, text: `${DOC_NAMES[kind]}: التاريخ ${d} لا يوافق تاريخ اليومية ${businessDate}.` });
   }
-  const depDate = docs.deposit_receipt?.extras?.date;
-  if (depDate && businessDate && (dayDiff(depDate, businessDate) < -1 || dayDiff(depDate, businessDate) > 1)) {
-    warnings.push({ kind: 'deposit_receipt', text: `إيصال الإيداع: تاريخ الإيداع ${depDate} بعيد عن تاريخ المطابقة ${businessDate}.` });
-  }
+
 
   // ---- the closing form itself
   if (docs.daily_closing_form) {
@@ -119,13 +114,6 @@ export function evaluate({ docs, expenses = [], cash = null, cashClashes = [], y
     add('bank_cards', 'فيزا وماستر كارد (إيصال البنك ↔ اليومية)', 'إيصال البنك',
       bank.visa_total === null && bank.mastercard_total === null ? null : (bank.visa_total ?? 0) + (bank.mastercard_total ?? 0),
       'اليومية', (f('visa') ?? 0) + (f('mastercard') ?? 0));
-  }
-
-  // ---- yesterday's cash deposit
-  if (docs.deposit_receipt) {
-    if (!yesterday) warnings.push({ kind: 'deposit_receipt', text: 'لا توجد مطابقة ليوم أمس لهذا الفرع لمقارنة مبلغ الإيداع.' });
-    else if (yesterday.closingCashHalalas === null) warnings.push({ kind: 'deposit_receipt', text: `رصيد الصندوق آخر اليوم فارغ في مطابقة أمس رقم ${yesterday.number}.` });
-    else add('deposit', 'الإيداع ↔ رصيد الصندوق آخر يوم أمس', 'إيصال الإيداع', docs.deposit_receipt.fields.amount, `يومية أمس (رقم ${yesterday.number})`, yesterday.closingCashHalalas);
   }
 
   // ---- expenses

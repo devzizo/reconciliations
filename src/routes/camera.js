@@ -8,7 +8,7 @@ import { DOCUMENT_KINDS } from '../services/documentReader.js';
 
 /**
  * Live-camera capture for every photograph in the system: the daily closing form, Z report, bank
- * settlement receipt, yesterday's cash deposit receipt, expense invoices and the physical cash.
+ * settlement receipt, expense invoices and the physical cash.
  * There is no file / PDF / gallery upload anywhere in the API.
  *
  *   POST   /camera/sessions                      { kind, publicId? }  → short-lived session + capture token
@@ -22,7 +22,7 @@ import { DOCUMENT_KINDS } from '../services/documentReader.js';
 export const KINDS = [...DOCUMENT_KINDS, 'cash'];
 const SESSIONS_PER_IP_PER_HOUR = 60;
 
-export function cameraRoutes({ db, audit, config, cashCounter, documentReader, attestationVerifier, files, matches }) {
+export function cameraRoutes({ db, audit, config, cashCounter, documentReader, attestationVerifier, files, matches, promptStore }) {
   const r = express.Router();
   const json = express.json({ limit: '4kb' });
   const rawJpeg = express.raw({ type: 'image/jpeg', limit: config.captureMaxBytes });
@@ -204,13 +204,13 @@ export function cameraRoutes({ db, audit, config, cashCounter, documentReader, a
 
     let result;
     if (session.kind === 'cash') {
-      const a = await cashCounter.analyze(images);
+      const a = await cashCounter.analyze(images, await promptStore.promptsFor('cash'));
       const counts = normaliseCounts(a.counts);
       result = { status: a.status, model: a.model, fields: counts, lowConfidence: [], issues: a.issues ?? [],
         extras: { totalHalalas: totalHalalas(counts), serials: a.serials ?? [], duplicatesRemoved: a.duplicatesRemoved ?? 0, unreadableSerials: a.unreadableSerials ?? 0 } };
     } else {
       const branches = await db.all('SELECT id, name, name_ar FROM branches WHERE active = 1 AND norm_name IS NOT NULL ORDER BY name_ar');
-      result = await documentReader.read({ kind: session.kind, bytes: images[0].bytes, branches });
+      result = await documentReader.read({ kind: session.kind, bytes: images[0].bytes, branches, prompts: await promptStore.promptsFor(session.kind) });
     }
     const outcome = await matches.applyReading(req, session, result, { provider: session.kind === 'cash' ? cashCounter.provider : documentReader.provider });
     res.status(outcome.status ?? 200).json(outcome.body);

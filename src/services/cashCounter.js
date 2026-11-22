@@ -28,7 +28,8 @@ const COIN_IDS = DENOMINATIONS.filter((d) => d.kind === 'coin').map((d) => d.id)
 const LABEL_AR = Object.fromEntries(DENOMINATIONS.map((d) => [d.id, d.labelAr]));
 const AR_DIGITS = { '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9' };
 
-const SYSTEM_PROMPT = `You count Saudi riyal cash in photographs taken with a phone camera for a retail branch's end-of-day reconciliation.
+// Default for the prompt the owner can edit from the admin page.
+export const CASH_SYSTEM_PROMPT = `You count Saudi riyal cash in photographs taken with a phone camera for a retail branch's end-of-day reconciliation.
 The employee cannot change your numbers (they can only confirm or photograph again), so report exactly what you see; never guess.
 
 How to count:
@@ -72,7 +73,7 @@ function anthropicCounter(config) {
   const denominationList = DENOMINATIONS.map((d) => `${d.id} = ${d.label}`).join('\n');
   return {
     provider: 'anthropic',
-    async analyze(images) {
+    async analyze(images, prompts = {}) {
       const content = [];
       images.forEach((img, i) => {
         content.push({ type: 'text', text: `Photograph ${i + 1} of ${images.length}:` });
@@ -82,13 +83,13 @@ function anthropicCounter(config) {
       let response;
       try {
         response = await client.beta.messages.create({
-          model: config.aiModel,
+          model: prompts.model || config.aiModel,
           max_tokens: 32000,
           betas: ['server-side-fallback-2026-07-01'],
           fallbacks: 'default',
           thinking: { type: 'adaptive' },
-          output_config: { effort: 'high', format: { type: 'json_schema', schema: OUTPUT_SCHEMA } },
-          system: SYSTEM_PROMPT,
+          output_config: { effort: prompts.effort || 'high', format: { type: 'json_schema', schema: OUTPUT_SCHEMA } },
+          system: prompts.system || CASH_SYSTEM_PROMPT,
           messages: [{ role: 'user', content }],
         });
       } catch (err) {
@@ -102,7 +103,7 @@ function anthropicCounter(config) {
       } catch {
         return failed(config, 'تعذّر فهم رد الذكاء الاصطناعي. أعد التصوير.');
       }
-      return toResult(parsed, response.model ?? config.aiModel);
+      return toResult(parsed, response.model ?? prompts.model ?? config.aiModel);
     },
   };
 }

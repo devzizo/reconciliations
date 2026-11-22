@@ -38,23 +38,16 @@ export function createMatches({ db, audit, files }) {
 
   async function load(m) {
     const rows = await db.all("SELECT * FROM readings WHERE match_id = ? AND state = 'current' ORDER BY created_at, rowid", m.id);
-    const docs = { daily_closing_form: null, z_report: null, bank_settlement: null, deposit_receipt: null };
+    const docs = { daily_closing_form: null, z_report: null, bank_settlement: null };
     const expenses = [];
     let cashReading = null;
     for (const row of rows) {
       const rd = parseReading(row);
       if (rd.kind === 'expense_invoice') expenses.push(rd);
       else if (rd.kind === 'cash') cashReading = rd;
-      else docs[rd.kind] = rd;
+      else if (rd.kind in docs) docs[rd.kind] = rd; // ignores kinds no longer used (deposit receipts)
     }
     const confirmation = await db.get('SELECT * FROM cash_confirmations WHERE match_id = ?', m.id);
-    const prevDate = new Date(Date.parse(`${m.business_date}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-    const prev = await db.get('SELECT * FROM matches WHERE branch_id = ? AND business_date = ?', m.branch_id, prevDate);
-    let yesterday = null;
-    if (prev) {
-      const prevForm = parseReading(await db.get("SELECT * FROM readings WHERE match_id = ? AND kind = 'daily_closing_form' AND state = 'current'", prev.id));
-      yesterday = { number: prev.number, publicId: prev.public_id, closingCashHalalas: prevForm?.fields?.closing_cash_balance ?? null };
-    }
     // The same banknotes (by serial number) in another branch's confirmed cash count within a week.
     const cashRd = confirmation ? parseReading(await db.get('SELECT * FROM readings WHERE id = ?', confirmation.reading_id)) : cashReading;
     let cashClashes = [];
@@ -71,8 +64,8 @@ export function createMatches({ db, audit, files }) {
         WHERE mine.reading_id = ? AND om.branch_id <> ? AND om.business_date BETWEEN ? AND ?
         ORDER BY om.number LIMIT 50`, cashRd.id, m.branch_id, from, to);
     }
-    const evaluation = evaluate({ docs, expenses, cash: confirmation ? { totalHalalas: confirmation.total_halalas, issues: cashRd?.issues ?? [] } : null, cashClashes, yesterday, businessDate: m.business_date });
-    return { docs, expenses, cashReading, confirmation, yesterday, evaluation };
+    const evaluation = evaluate({ docs, expenses, cash: confirmation ? { totalHalalas: confirmation.total_halalas, issues: cashRd?.issues ?? [] } : null, cashClashes, businessDate: m.business_date });
+    return { docs, expenses, cashReading, confirmation, evaluation };
   }
 
   async function refreshResult(m) {
@@ -86,7 +79,7 @@ export function createMatches({ db, audit, files }) {
 
   async function detail(req, m) {
     const branch = await db.get('SELECT * FROM branches WHERE id = ?', m.branch_id);
-    const { docs, expenses, cashReading, confirmation, yesterday, evaluation } = await load(m);
+    const { docs, expenses, cashReading, confirmation, evaluation } = await load(m);
     const editable = canEdit(req, m);
     const docView = async (rd) => (rd ? { readingId: rd.id, readAt: rd.createdAt, fields: rd.fields, extras: rd.extras, lowConfidence: rd.lowConfidence, captureIds: await captureIds(rd.sessionId) } : null);
     const documents = {};
@@ -108,7 +101,6 @@ export function createMatches({ db, audit, files }) {
         pending: !confirmation && cashReading && editable ? { readingId: cashReading.id, status: cashReading.status, counts: cashReading.fields, totalHalalas: cashReading.extras.totalHalalas, issues: cashReading.issues,
           serialsRead: cashReading.extras.serials?.length ?? 0, duplicatesRemoved: cashReading.extras.duplicatesRemoved ?? 0, unreadableSerials: cashReading.extras.unreadableSerials ?? 0 } : null,
       },
-      yesterday: yesterday ? { number: yesterday.number } : null,
       denominations: DENOMINATIONS,
       ...evaluation,
       // Approved reconciliations show the notes report exactly as it was approved.

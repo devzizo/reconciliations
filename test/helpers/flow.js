@@ -8,8 +8,8 @@ export function fakeReader(defaults = {}) {
     provider: 'test-ai',
     calls: [],
     next(kind, result) { (queue[kind] ??= []).push(result); },
-    async read({ kind, branches }) {
-      this.calls.push({ kind, branches });
+    async read({ kind, branches, prompts }) {
+      this.calls.push({ kind, branches, prompts });
       const r = queue[kind]?.shift() ?? defaults[kind];
       if (!r) return { status: 'failed', model: 'm', fields: {}, extras: {}, lowConfidence: [], issues: ['لا توجد قراءة'] };
       return { status: 'completed', model: 'm', lowConfidence: [], issues: [], extras: {}, ...r };

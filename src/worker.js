@@ -40,6 +40,7 @@ function serveStatic(request, url) {
   headers.set('Content-Type', file.type);
   headers.set('ETag', file.etag);
   headers.set('Cache-Control', 'no-cache');
+  if (url.pathname === '/admin') headers.set('X-Robots-Tag', 'noindex, nofollow');
   if (request.headers.get('if-none-match') === file.etag) return new Response(null, { status: 304, headers });
   if (file.base64) headers.set('Content-Disposition', `inline; filename="${url.pathname.slice(1)}"`);
   const body = file.base64 ? Buffer.from(file.base64, 'base64') : file.body;

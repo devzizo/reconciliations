@@ -5,10 +5,9 @@ import { TABUK_FORM, TABUK_Z, TABUK_BANK } from '../helpers/flow.js';
 
 const rd = (r) => ({ status: 'completed', lowConfidence: [], issues: [], extras: {}, ...r });
 const base = (over = {}) => ({
-  docs: { daily_closing_form: rd(TABUK_FORM), z_report: rd(TABUK_Z), bank_settlement: rd(TABUK_BANK), deposit_receipt: rd({ fields: { amount: 475000 }, extras: { date: '2026-11-19' } }) },
+  docs: { daily_closing_form: rd(TABUK_FORM), z_report: rd(TABUK_Z), bank_settlement: rd(TABUK_BANK) },
   expenses: [rd({ fields: { amount: 2000 } })],
   cash: { totalHalalas: 67000 },
-  yesterday: { number: 1000, closingCashHalalas: 475000 },
   businessDate: '2026-11-19',
   ...over,
 });
@@ -63,12 +62,10 @@ test('expense invoices are required when an expense is written, and must add up'
   assert.ok(!tiny.missing.some((m) => m.kind === 'expense_invoice'));
 });
 
-test('deposit is compared with yesterday\'s closing cash; no yesterday → warning', () => {
-  const off = evaluate(base({ yesterday: { number: 1000, closingCashHalalas: 470000 } }));
-  assert.match(off.checks.find((c) => c.id === 'deposit').text, /الفرق 50\.00/);
-  const noY = evaluate(base({ yesterday: null }));
-  assert.ok(noY.warnings.some((w) => /لا توجد مطابقة ليوم أمس/.test(w.text)));
-  assert.equal(noY.checks.find((c) => c.id === 'deposit'), undefined);
+test('no deposit receipt is required', () => {
+  const e = evaluate(base());
+  assert.ok(!e.missing.some((m) => /إيداع/.test(m.text)));
+  assert.ok(!e.checks.some((c) => c.id === 'deposit'));
 });
 
 test('weekday written on the form must agree with the date', () => {
