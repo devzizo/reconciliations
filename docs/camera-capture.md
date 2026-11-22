@@ -16,8 +16,8 @@ photographs it again.
    read, nothing is created and the employee is asked to photograph again.
    One reconciliation per branch per day: a second phone photographing the same day's form is shown
    the existing reconciliation's number instead.
-2. On the same phone, photograph: Z report, bank settlement receipt, yesterday's cash deposit receipt,
-   one invoice per expense (required when an expense is written on the form), and the cash.
+2. On the same phone, photograph: Z report, bank settlement receipt, one invoice per expense (required
+   when an expense is written on the form), and the cash. (The cash deposit receipt is no longer asked for.)
 3. Cash: the AI lists every banknote with its **serial number**. A note seen in several photographs is
    counted once (and reported); notes whose serial can't be read are counted but reported (yellow). If
    the same serial numbers appear in **another branch's** confirmed cash count within 7 days, the
@@ -40,7 +40,6 @@ edit token (kept in that browser) and can add photographs to it.
 | payment methods = net | mada + mastercard + visa + tamara + tabby + cash (overage/shortage excluded) |
 | Z report ↔ form | net sales, cash, mada, visa (Z) vs visa + mastercard (form) |
 | bank receipt ↔ form | mada; visa + mastercard |
-| deposit ↔ yesterday | deposit receipt amount vs **yesterday's closing cash balance** for the same branch |
 | expenses | sum of invoices vs cash outflow |
 | cash | counted cash vs closing cash balance |
 
@@ -75,3 +74,17 @@ inconsistencies are yellow alerts.
 - Every reading costs an AI call; the per-IP limit reduces, but does not prevent, abuse of the open site.
 - An optional native attested-capture channel exists server-side (`/attested-captures`, see
   `src/services/attestation.js`); it returns 501 until a verifier is configured. The native app is not included.
+
+## Owner's admin page (`/admin`)
+
+Not linked anywhere; opened with the `ADMIN_KEY` Worker secret (set or change it in the Cloudflare dashboard
+or with `npx wrangler secret put ADMIN_KEY`; unset = admin switched off; 10 wrong keys from one address
+block it for 15 minutes). From there the owner can, without any redeploy:
+
+- choose the model (`claude-opus-5-5`, `claude-sonnet-5-5`, `claude-fable-5-2`) and the effort level;
+- edit the general document-reading instructions, the instructions for each document, and the cash-counting
+  instructions (stored in the `settings` table, every save kept in `settings_history`, reset to default any time);
+- test a draft on photos of an existing reconciliation (by its number) and see the raw result — nothing is saved.
+
+The fields that are read (and the checks between them) are fixed in the code; the page lists them so the
+instructions can refer to them by name.

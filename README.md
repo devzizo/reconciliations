@@ -2,7 +2,7 @@
 
 Open web app (Arabic, right-to-left) for reconciling each branch's day. Everything comes from photographs
 taken with the live camera and read by AI — the daily closing form (branch and date included), Z report,
-bank settlement receipt, yesterday's cash deposit receipt, expense invoices and the cash itself. Figures
+bank settlement receipt, expense invoices and the cash itself. Figures
 can't be typed or edited; the app checks them against each other and shows matched (green) /
 unmatched (red, with the difference) and yellow alerts. Each reconciliation opens only through its own link or
 QR code; the home page shows just the latest one started on that phone.
@@ -34,10 +34,16 @@ npx wrangler d1 migrations apply reconciliations-db --remote
 npx wrangler deploy
 ```
 
-Enable AI cash counting:
+Enable AI reading and cash counting:
 
 ```bash
 npx wrangler secret put ANTHROPIC_API_KEY
+```
+
+Owner's admin page for editing the AI prompts without redeploying (`/admin`, see the docs):
+
+```bash
+npx wrangler secret put ADMIN_KEY
 ```
 
 Smoke-test a deployment (`BASE=https://…`):
