@@ -16,6 +16,8 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Keep variables added in the Cloudflare dashboard (e.g. MCP_KEY) when deploying from here.
+  "keep_vars": true,
   "vars": {
     "SEED_DEMO_DATA": "false"
   },

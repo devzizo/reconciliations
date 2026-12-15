@@ -49,7 +49,7 @@ export function createMcpFactory({ db, matches, baseUrl }) {
     server.registerTool('recon_list_reconciliations', {
       title: 'قائمة المطابقات',
       description: `List daily closing reconciliations (مطابقات), newest business date first, with filters.
-Returns for each: number (رقم المطابقة), branch, business date, status (open = incomplete / submitted = approved), result (matched / unmatched), the link to view it, and how many checks did not match.
+Returns for each: number (رقم المطابقة), branch, business date, status (open = incomplete / submitted = approved), result (matched / unmatched), the link to view it, and for approved ones how many checks did not match (null for incomplete ones).
 Use recon_get_reconciliation for one reconciliation's full figures and notes report, and recon_summary for totals per branch.
 Examples: "unmatched reconciliations this week" → result='unmatched', date_from; "Tabuk in November" → branch='تبوك', date_from='2026-11-01', date_to='2026-11-30'.`,
       inputSchema: z.strictObject({
@@ -80,13 +80,15 @@ Examples: "unmatched reconciliations this week" → result='unmatched', date_fro
       const total = (await db.get(`SELECT COUNT(*) AS n FROM matches m ${w}`, ...params)).n;
       const rows = await db.all(`SELECT m.*, b.name_ar, b.name FROM matches m JOIN branches b ON b.id = m.branch_id ${w}
         ORDER BY m.business_date DESC, m.number DESC LIMIT ? OFFSET ?`, ...params, a.limit, a.offset);
-      const items = [];
-      for (const m of rows) {
-        const d = await matches.viewDetail(m);
-        items.push({ number: m.number, branch: m.name_ar || m.name, business_date: m.business_date, weekday: weekdayOf(m.business_date),
+      // Cheap per row: approved reconciliations carry their frozen report; open ones are summarised
+      // without rebuilding every check (use recon_get_reconciliation for that).
+      const items = rows.map((m) => {
+        const rep = m.report_json ? JSON.parse(m.report_json) : null;
+        return { number: m.number, branch: m.name_ar || m.name, business_date: m.business_date, weekday: weekdayOf(m.business_date),
           status: m.status, result: m.status === 'submitted' ? m.result : null, status_ar: STATUS_AR(m),
-          unmatched_checks: d.checks.filter((c) => !c.ok).length, alerts: d.warnings.length + d.missing.length, link: link(m.public_id) });
-      }
+          unmatched_checks: rep ? rep.checks.filter((c) => !c.ok).length : null,
+          alerts: rep ? rep.warnings.length + rep.missing.length : null, link: link(m.public_id) };
+      });
       const render = (list) => {
         const next = a.offset + list.length;
         const page = { total, count: list.length, offset: a.offset, has_more: total > next, ...(total > next ? { next_offset: next } : {}), reconciliations: list };
@@ -154,7 +156,7 @@ Use recon_list_reconciliations first if you don't know the number.`,
     // ------------------------------------------------------------------ summary
     server.registerTool('recon_summary', {
       title: 'ملخص المطابقات حسب الفرع',
-      description: `Totals per branch for a date range: number of reconciliations, approved / matched / unmatched / incomplete, total net sales from the closing forms, total cash counted, and the sum of cash differences (counted cash vs closing cash balance).
+      description: `Totals per branch for a date range: number of reconciliations, approved / matched / unmatched / incomplete, total net sales from the closing forms, total cash counted, and the sum of cash differences (counted cash vs closing cash balance). Amounts are null when nothing was read; net_sales_missing_days counts closing forms whose net sales box was empty.
 Use for questions like "which branch has the most unmatched days this month" or "total net sales per branch last week".`,
       inputSchema: z.strictObject({
         date_from: DATE.describe('First business date, YYYY-MM-DD'),
@@ -176,6 +178,7 @@ Use for questions like "which branch has the most unmatched days this month" or 
           SUM(m.status = 'submitted') AS approved, SUM(m.status = 'submitted' AND m.result = 'matched') AS matched,
           SUM(m.status = 'submitted' AND m.result = 'unmatched') AS unmatched, SUM(m.status = 'open') AS incomplete,
           SUM(CAST(json_extract(f.fields_json, '$.net_sales') AS INTEGER)) AS net_sales,
+          SUM(f.id IS NOT NULL AND json_extract(f.fields_json, '$.net_sales') IS NULL) AS net_missing,
           SUM(c.total_halalas) AS cash_counted,
           SUM(CASE WHEN c.total_halalas IS NOT NULL AND json_extract(f.fields_json, '$.closing_cash_balance') IS NOT NULL
                    THEN c.total_halalas - CAST(json_extract(f.fields_json, '$.closing_cash_balance') AS INTEGER) END) AS cash_difference
@@ -184,12 +187,15 @@ Use for questions like "which branch has the most unmatched days this month" or 
         LEFT JOIN cash_confirmations c ON c.match_id = m.id
         WHERE m.business_date BETWEEN ? AND ?${extra}
         GROUP BY b.id ORDER BY total DESC`, ...params);
+      const money = (v) => (v === null || v === undefined ? null : v / 100); // null = not read / not available
       const branches = rows.map((r) => ({ branch: r.branch, reconciliations: r.total, approved: r.approved ?? 0, matched: r.matched ?? 0, unmatched: r.unmatched ?? 0,
-        incomplete: r.incomplete ?? 0, net_sales_sar: (r.net_sales ?? 0) / 100, cash_counted_sar: (r.cash_counted ?? 0) / 100, cash_difference_sar: (r.cash_difference ?? 0) / 100 }));
+        incomplete: r.incomplete ?? 0, net_sales_sar: money(r.net_sales), net_sales_missing_days: r.net_missing ?? 0,
+        cash_counted_sar: money(r.cash_counted), cash_difference_sar: money(r.cash_difference) }));
       const data = { date_from: a.date_from, date_to: a.date_to, branches };
       if (a.response_format === 'json') return json(data);
       const L = [`# ملخص المطابقات ${a.date_from} → ${a.date_to}`, ''];
-      for (const b of branches) L.push(`- **${b.branch}**: ${b.reconciliations} مطابقة (مكتملة ${b.approved}: مطابقة ${b.matched}، غير مطابقة ${b.unmatched}؛ غير مكتملة ${b.incomplete}) — صافي المبيعات ${b.net_sales_sar.toFixed(2)} — النقد المعدود ${b.cash_counted_sar.toFixed(2)} — مجموع فروقات النقد ${b.cash_difference_sar.toFixed(2)} ريال`);
+      const f2 = (v) => (v === null ? 'غير متوفر' : v.toFixed(2));
+      for (const b of branches) L.push(`- **${b.branch}**: ${b.reconciliations} مطابقة (مكتملة ${b.approved}: مطابقة ${b.matched}، غير مطابقة ${b.unmatched}؛ غير مكتملة ${b.incomplete}) — صافي المبيعات ${f2(b.net_sales_sar)}${b.net_sales_missing_days ? ` (فارغ في ${b.net_sales_missing_days} يومية)` : ''} — النقد المعدود ${f2(b.cash_counted_sar)} — مجموع فروقات النقد ${f2(b.cash_difference_sar)} ريال`);
       if (!branches.length) L.push('لا توجد مطابقات في هذه الفترة.');
       return text(L.join('\n'));
     });

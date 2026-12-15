@@ -63,7 +63,9 @@ test('recon_list_reconciliations: filters and links', async () => {
   assert.deepEqual(unmatched.reconciliations.map((r) => r.number), [approved.number]);
   assert.equal(unmatched.reconciliations[0].link, `${srv.base}/m/${approved.publicId}`);
   assert.equal(unmatched.reconciliations[0].unmatched_checks, 1);
-  const najran = (await client.callTool({ name: 'recon_list_reconciliations', arguments: { branch: 'فرع نجران', response_format: 'json' } })).structuredContent;
+  const openRow = all.structuredContent.reconciliations.find((r) => r.status === 'open');
+  assert.equal(openRow.unmatched_checks, null, 'incomplete: not computed in the list');
+    const najran = (await client.callTool({ name: 'recon_list_reconciliations', arguments: { branch: 'فرع نجران', response_format: 'json' } })).structuredContent;
   assert.deepEqual(najran.reconciliations.map((r) => [r.number, r.status]), [[open.number, 'open']]);
   const md = await client.callTool({ name: 'recon_list_reconciliations', arguments: { status: 'open' } });
   assert.match(md.content[0].text, /#\d+.*نجران.*غير مكتملة/);
@@ -99,7 +101,8 @@ test('recon_summary, recon_list_failed_attempts, recon_list_branches', async () 
   const client = await connect();
   const s = (await client.callTool({ name: 'recon_summary', arguments: { date_from: '2026-11-01', date_to: '2026-11-30', response_format: 'json' } })).structuredContent;
   const tabuk = s.branches.find((b) => b.branch === 'تبوك');
-  assert.deepEqual([tabuk.reconciliations, tabuk.approved, tabuk.unmatched, tabuk.net_sales_sar, tabuk.cash_counted_sar, tabuk.cash_difference_sar], [1, 1, 1, 4567, 670, 0]);
+  assert.deepEqual([tabuk.reconciliations, tabuk.approved, tabuk.unmatched, tabuk.net_sales_sar, tabuk.cash_counted_sar, tabuk.cash_difference_sar, tabuk.net_sales_missing_days], [1, 1, 1, 4567, 670, 0, 0]);
+  assert.equal(s.branches.find((b) => b.branch === 'نجران').cash_counted_sar, null, 'not counted = null, not 0');
   assert.equal(s.branches.find((b) => b.branch === 'نجران').incomplete, 1);
   const f = (await client.callTool({ name: 'recon_list_failed_attempts', arguments: { response_format: 'json' } })).structuredContent;
   assert.ok(f.attempts.some((x) => /تعذّر قراءة التاريخ/.test(x.reason)));
