@@ -5,6 +5,7 @@ import { HttpError } from './errors.js';
 import { createMatches } from './routes/matches.js';
 import { cameraRoutes } from './routes/camera.js';
 import { adminRoutes } from './routes/admin.js';
+import { mcpRoutes } from './routes/mcp.js';
 import { createPromptStore } from './services/prompts.js';
 import { createCashCounter } from './services/cashCounter.js';
 import { createDocumentReader } from './services/documentReader.js';
@@ -54,6 +55,7 @@ export function createApp({ db, config }) {
   api.use('/', cameraRoutes({ db, audit, config, cashCounter, documentReader, attestationVerifier, files, matches, promptStore }));
   api.use('/', adminRoutes({ db, audit, config, promptStore, documentReader, cashCounter, files }));
   app.use('/api', api);
+  app.use('/', mcpRoutes({ db, audit, config, matches }));
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'NOT_FOUND', 'غير موجود.')));
 
   // On Cloudflare, src/worker.js serves the bundled public/ files; under Node, Express does.

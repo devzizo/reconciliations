@@ -93,3 +93,23 @@ Tab **تعليمات الذكاء الاصطناعي** — the owner can, withou
 
 The fields that are read (and the checks between them) are fixed in the code; the page lists them so the
 instructions can refer to them by name.
+
+## MCP server for querying reconciliations (`/mcp`)
+
+Read-only MCP server (Streamable HTTP, stateless; `src/mcp.js`, `src/routes/mcp.js`) so Claude or any MCP
+client can answer questions about the reconciliations. Switched off until the `MCP_KEY` Worker secret is
+set; 10 wrong keys from one address block it for 15 minutes. It cannot change anything.
+
+| Tool | What it answers |
+|---|---|
+| `recon_list_reconciliations` | list with filters: status (complete / incomplete), result (matched / unmatched), branch, date range; paginated; each with its link |
+| `recon_get_reconciliation` | one reconciliation by number: every figure read, every check with its difference, alerts, missing documents, cash counted, notes on the form |
+| `recon_summary` | per branch for a date range: counts, matched / unmatched / incomplete, net sales, cash counted, cash differences |
+| `recon_list_failed_attempts` | rejected / unsent photographs with the reason |
+| `recon_list_branches` | branches with their number of reconciliations and latest date |
+
+Connecting:
+- **claude.ai** (Settings → Connectors → Add custom connector): URL `https://reconciliations.dev-zizo.workers.dev/mcp/<MCP_KEY>`
+  (the key is part of the URL because the connector form has no header field — keep the URL private).
+- **Claude Code**: `claude mcp add --transport http reconciliations https://reconciliations.dev-zizo.workers.dev/mcp --header "Authorization: Bearer <MCP_KEY>"`
+- Check a deployment: `node scripts/mcp-check.mjs https://reconciliations.dev-zizo.workers.dev <MCP_KEY>`

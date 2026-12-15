@@ -22,7 +22,7 @@ export default {
       url.protocol = 'https:';
       return Response.redirect(url.toString(), 308);
     }
-    if ((request.method === 'GET' || request.method === 'HEAD') && !url.pathname.startsWith('/api/') && url.pathname !== '/healthz') {
+    if ((request.method === 'GET' || request.method === 'HEAD') && !url.pathname.startsWith('/api/') && !url.pathname.startsWith('/mcp') && url.pathname !== '/healthz') {
       return serveStatic(request, url);
     }
     // Client IP for the audit trail comes from Cloudflare, never from a client-supplied header.

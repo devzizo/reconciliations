@@ -270,5 +270,7 @@ export function createMatches({ db, audit, files }) {
     res.json(await detail(req, await byPublicId(m.public_id)));
   });
 
-  return { router: r, requireEditable, requireEditableById, applyReading };
+  // Read-only detail for internal tools (MCP): same as the public view, never with edit rights.
+  const viewDetail = (m) => detail({ get: () => undefined, headers: {} }, m);
+  return { router: r, requireEditable, requireEditableById, applyReading, viewDetail };
 }

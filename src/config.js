@@ -39,6 +39,9 @@ export function loadConfig(overrides = {}) {
     seedDemoData: (process.env.SEED_DEMO_DATA ?? 'true') === 'true',
     // Owner's key for the admin page (/admin). Unset = admin page switched off.
     adminKey: process.env.ADMIN_KEY || null,
+    // Key for the read-only MCP endpoint (/mcp). Unset = MCP switched off.
+    mcpKey: process.env.MCP_KEY || null,
+    publicBaseUrl: process.env.PUBLIC_BASE_URL || null,
     serveStatic: true,
     ...overrides,
   };
